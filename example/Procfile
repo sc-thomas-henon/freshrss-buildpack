@@ -1,0 +1,1 @@
+worker: while true; do php FreshRSS/app/actualize_script.php; sleep "${FRESHRSS_REFRESH_INTERVAL:-600}"; done

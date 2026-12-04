@@ -1,0 +1,25 @@
+{
+  "name": "example/freshrss-scalingo",
+  "description": "Thin application to deploy FreshRSS on Scalingo with the freshrss-buildpack",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.1",
+    "ext-ctype": "*",
+    "ext-curl": "*",
+    "ext-dom": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
+    "ext-pdo_pgsql": "*",
+    "ext-session": "*",
+    "ext-xml": "*"
+  },
+  "extra": {
+    "paas": {
+      "document-root": "FreshRSS/p",
+      "index-document": "index.php",
+      "php-config": [
+        "date.timezone=UTC"
+      ]
+    }
+  }
+}
