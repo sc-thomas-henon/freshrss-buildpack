@@ -1,0 +1,2 @@
+web: bin/run
+worker: cd FreshRSS && while true; do php app/actualize_script.php; sleep "${FRESHRSS_REFRESH_INTERVAL:-600}"; done

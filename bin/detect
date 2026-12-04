@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Scalingo buildpack contract - https://doc.scalingo.com/platform/deployment/buildpacks/custom
+set -e
+
+BUILD_DIR=${1:-}
+
+# This buildpack applies to applications that opt in with a
+# 'freshrss.buildpack' marker file at their root (see example/).
+if [ -f "${BUILD_DIR}/freshrss.buildpack" ]; then
+  echo "FreshRSS"
+  exit 0
+fi
+
+exit 1

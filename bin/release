@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Release metadata. The web process type is provided by the Scalingo
+# php-buildpack in the recommended multi-buildpack setup (see example/), so no
+# default process types are declared here.
+cat <<YAML
+---
+config_vars: {}
+default_process_types: {}
+YAML

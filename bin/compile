@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Scalingo buildpack contract - https://doc.scalingo.com/platform/deployment/buildpacks/custom
+set -e
+set -o pipefail
+
+BP_DIR=$(cd "$(dirname "${0}")/.." && pwd)
+source "${BP_DIR}/bin/common.sh"
+
+if [ -n "${BUILDPACK_DEBUG:-}" ]; then
+  set -x
+fi
+
+BUILD_DIR="${1:?usage: bin/compile BUILD_DIR CACHE_DIR ENV_DIR}"
+CACHE_DIR="${2:?}"
+ENV_DIR="${3:-}"
+
+# Export the application environment (FRESHRSS_* knobs) from ENV_DIR.
+export_env_dir "${ENV_DIR}"
+
+# ------------------------------------------------------------------ configuration
+# FRESHRSS_VERSION: FreshRSS release tag to deploy, or "latest" (default) to
+#   resolve the newest release at build time.
+# FRESHRSS_ARCHIVE_URL: full URL of a FreshRSS source archive. Overrides
+#   FRESHRSS_VERSION entirely.
+# FRESHRSS_TARGET_DIR: directory receiving FreshRSS inside the build dir.
+# FRESHRSS_EXTENSIONS_DIR: app-repo directory copied into FreshRSS/extensions/.
+FRESHRSS_VERSION="${FRESHRSS_VERSION:-latest}"
+FRESHRSS_ARCHIVE_URL="${FRESHRSS_ARCHIVE_URL:-}"
+FRESHRSS_TARGET_DIR="${FRESHRSS_TARGET_DIR:-FreshRSS}"
+FRESHRSS_EXTENSIONS_DIR="${FRESHRSS_EXTENSIONS_DIR:-freshrss-extensions}"
+
+# ------------------------------------------------------------------ resolve release
+if [ -n "${FRESHRSS_ARCHIVE_URL}" ]; then
+  archive_url="${FRESHRSS_ARCHIVE_URL}"
+  archive_key=$(printf '%s' "${archive_url}" | md5sum | cut -d' ' -f1)
+  version_label="custom archive"
+elif [ "${FRESHRSS_VERSION}" = "latest" ]; then
+  status "FreshRSS buildpack: resolving the latest FreshRSS release"
+  version=$(curl -fsSL --retry 3 --max-time 30 \
+    "https://api.github.com/repos/FreshRSS/FreshRSS/releases/latest" \
+    | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  if [ -z "${version}" ]; then
+    error "FreshRSS buildpack: cannot resolve the latest FreshRSS release"
+  fi
+  archive_url="https://github.com/FreshRSS/FreshRSS/archive/refs/tags/${version}.tar.gz"
+  archive_key="${version}"
+  version_label="${version}"
+else
+  version="${FRESHRSS_VERSION}"
+  archive_url="https://github.com/FreshRSS/FreshRSS/archive/refs/tags/${version}.tar.gz"
+  archive_key="${version}"
+  version_label="${version}"
+fi
+
+# ------------------------------------------------------------------ download (cached)
+mkdir -p "${CACHE_DIR}"
+archive="${CACHE_DIR}/freshrss-${archive_key}.tar.gz"
+if [ -s "${archive}" ]; then
+  status "FreshRSS buildpack: using cached archive ${archive_key}"
+else
+  status "FreshRSS buildpack: downloading FreshRSS ${version_label}"
+  curl -fsSL --retry 3 -o "${archive}.part" "${archive_url}"
+  mv "${archive}.part" "${archive}"
+fi
+
+# ------------------------------------------------------------------ extract
+stage=$(mktemp -d)
+trap 'rm -rf "${stage}"' EXIT
+tar -xzf "${archive}" -C "${stage}"
+
+src_dir=$(find "${stage}" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+if [ -z "${src_dir}" ]; then
+  error "FreshRSS buildpack: unexpected archive layout"
+fi
+
+status "FreshRSS buildpack: extracting to ${FRESHRSS_TARGET_DIR}/"
+mkdir -p "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}"
+cp -a "${src_dir}/." "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/"
+
+# ------------------------------------------------------------------ prepare the tree
+# Apache compatibility, useful if someone swaps the php-buildpack for an
+# Apache-based setup. Harmless on the nginx stack.
+if [ -f "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/.htaccess.dist" ]; then
+  cp "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/.htaccess.dist" "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/.htaccess"
+fi
+
+# Runtime-writable data directory (the container filesystem is ephemeral,
+# persistent state lives in the database add-on).
+mkdir -p "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/data"
+
+# Optional third-party extensions maintained in the application repository.
+if [ -d "${BUILD_DIR}/${FRESHRSS_EXTENSIONS_DIR}" ]; then
+  status "FreshRSS buildpack: copying third-party extensions"
+  mkdir -p "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/extensions"
+  cp -a "${BUILD_DIR}/${FRESHRSS_EXTENSIONS_DIR}/." "${BUILD_DIR}/${FRESHRSS_TARGET_DIR}/extensions/"
+fi
+
+# ------------------------------------------------------------------ boot support
+status "FreshRSS buildpack: installing boot-time auto-install support"
+mkdir -p "${BUILD_DIR}/.profile.d" "${BUILD_DIR}/bin"
+cp "${BP_DIR}/support/20-freshrss.sh" "${BUILD_DIR}/.profile.d/20-freshrss.sh"
+cp "${BP_DIR}/support/freshrss-setup.php" "${BUILD_DIR}/bin/freshrss-setup.php"
+
+status "FreshRSS buildpack: done (FreshRSS ${version_label} in ${FRESHRSS_TARGET_DIR}/)"
