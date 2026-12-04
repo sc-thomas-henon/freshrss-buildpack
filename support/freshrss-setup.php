@@ -100,8 +100,11 @@ if (file_put_contents($dataDir . '/config.custom.php', $customConfig) === false)
 	$fail('cannot write data/config.custom.php');
 }
 
-$run = static function (array $command): int {
+$phpBinary = PHP_BINARY !== '' ? PHP_BINARY : 'php';
+
+$run = static function (array $command) use ($phpBinary): int {
 	// Arguments are passed as an array, so secrets never reach a shell.
+	$command[0] = $phpBinary;
 	$process = proc_open($command, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes);
 	if (!is_resource($process)) {
 		fwrite(STDERR, "freshrss-setup: cannot spawn process\n");

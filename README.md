@@ -36,7 +36,7 @@ Create a thin application repository like [example/](example/):
 
 ```bash
 scalingo create freshrss
-scalingo addons-add postgresql <plan>
+scalingo addons:create postgresql
 scalingo env-set \
   FRESHRSS_AUTOINSTALL=1 \
   FRESHRSS_DEFAULT_USER=alice \
@@ -72,10 +72,11 @@ scalingo scale worker=1   # optional: periodic feed refresh
 
 ## Feed refresh
 
-The [example Procfile](example/Procfile) defines a worker that refreshes the feeds in a loop:
+The [example Procfile](example/Procfile) declares the `web` process (the same `bin/run` the php-buildpack uses as its default) plus a worker that refreshes the feeds in a loop:
 
 ```
-worker: while true; do php FreshRSS/app/actualize_script.php; sleep "${FRESHRSS_REFRESH_INTERVAL:-600}"; done
+web: bin/run
+worker: cd FreshRSS && while true; do php app/actualize_script.php; sleep "${FRESHRSS_REFRESH_INTERVAL:-600}"; done
 ```
 
 Scale it with `scalingo scale worker=1`, or trigger refreshes with a scheduled one-off instead: `scalingo run php FreshRSS/app/actualize_script.php`.
@@ -108,8 +109,15 @@ mkdir -p /tmp/cache /tmp/env
 /buildpack/bin/compile /build /tmp/cache /tmp/env
 ```
 
+Without Docker, a smoke test exercises detect/compile/release locally (it
+downloads the pinned FreshRSS release):
+
+```bash
+./test/smoke.sh
+```
+
 ## Caveats
 
 - Requires a database add-on: nothing on the container filesystem survives redeploys.
 - Designed for the nginx + PHP-FPM stack of `Scalingo/php-buildpack`. The public document root is `FreshRSS/p`; everything else stays out of it.
-- The `bin/*` scripts must stay executable: `git update-index --chmod=+x bin/detect bin/compile bin/release`.
+- The `bin/*` scripts are committed with the executable bit.

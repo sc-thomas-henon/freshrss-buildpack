@@ -8,8 +8,16 @@
 FRESHRSS_TARGET_DIR="${FRESHRSS_TARGET_DIR:-FreshRSS}"
 
 # The php-buildpack runtime is normally already on PATH via its own .profile.d
-# script; add the standard install location defensively in case we run first.
-export PATH="${HOME}/.heroku/php/bin:${PATH}"
+# script and release metadata; add the standard install locations defensively
+# in case we run first.
+if ! command -v php >/dev/null 2>&1; then
+  if [ -x "${HOME}/vendor/php/bin/php" ]; then
+    PATH="${HOME}/vendor/php/bin:${PATH}"
+  elif [ -x "${HOME}/.heroku/php/bin/php" ]; then
+    PATH="${HOME}/.heroku/php/bin:${PATH}"
+  fi
+  export PATH
+fi
 
 if [ "${FRESHRSS_AUTOINSTALL:-0}" = "1" ] && [ ! -f "${HOME}/${FRESHRSS_TARGET_DIR}/data/config.php" ]; then
   lock_dir="${TMPDIR:-/tmp}/freshrss-setup.lock"
