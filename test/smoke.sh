@@ -5,9 +5,12 @@ BP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-for f in "${BP_DIR}/bin/detect" "${BP_DIR}/bin/compile" "${BP_DIR}/bin/release" "${BP_DIR}/support/20-freshrss.sh"; do
+for f in "${BP_DIR}/bin/detect" "${BP_DIR}/bin/compile" "${BP_DIR}/bin/release" "${BP_DIR}/bin/common.sh" "${BP_DIR}/support/20-freshrss.sh"; do
   bash -n "${f}" || fail "syntax error in ${f}"
 done
+if command -v shellcheck >/dev/null 2>&1; then
+  shellcheck "${BP_DIR}/bin/detect" "${BP_DIR}/bin/compile" "${BP_DIR}/bin/release" "${BP_DIR}/bin/common.sh" "${BP_DIR}/support/20-freshrss.sh" || fail "shellcheck failed"
+fi
 if command -v php >/dev/null 2>&1; then
   php -l "${BP_DIR}/support/freshrss-setup.php" >/dev/null || fail "php syntax error in freshrss-setup.php"
 fi

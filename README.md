@@ -4,6 +4,19 @@ A [Scalingo](https://scalingo.com) buildpack that deploys [FreshRSS](https://fre
 
 The buildpack downloads a FreshRSS release into the build directory and ships boot-time scripts that rebuild FreshRSS's configuration from environment variables at every boot. It is designed for the [multi-buildpacks](https://doc.scalingo.com/platform/deployment/buildpacks/multi) feature together with the official [Scalingo php-buildpack](https://github.com/Scalingo/php-buildpack), which provides the PHP runtime and serves the application with nginx.
 
+## Repository layout
+
+```
+bin/detect               # opts in via a freshrss.buildpack marker file
+bin/compile              # download + extract FreshRSS, install boot support
+bin/release              # minimal metadata (web process comes from php-buildpack)
+bin/common.sh            # shared helpers (status/warn/error/export_env_dir), same conventions as Scalingo/php-buildpack
+support/20-freshrss.sh   # .profile.d script: auto-install on boot
+support/freshrss-setup.php # env-driven installer delegating to cli/do-install.php + cli/create-user.php
+example/                 # thin application repository to deploy FreshRSS
+test/smoke.sh            # local smoke test (shellcheck when available + detect/compile/release)
+```
+
 ## How it works
 
 **Build time** (`bin/compile`):
