@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Shared helpers for the freshrss-buildpack entrypoints, following the
 # conventions of the official Scalingo/php-buildpack (bin/common.sh).
 
